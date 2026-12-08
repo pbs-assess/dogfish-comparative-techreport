@@ -1,6 +1,8 @@
+#remotes::install_github("pbs-assess/sdmTMB", force = TRUE) # to get the strip function
 library(sdmTMB)
 library(ggplot2)
 library(tidyverse)
+library(here)
 source("analysis/sdmTMB combined models/utils-mesh.R")
 
 # Shallow vs. deep indices for the dogfish survey on the dogfish grid.
@@ -23,10 +25,14 @@ depth_cut <- 165
 # dogfish survey only (same data as the "dog-j-circle" model) ------------------
 d <- df |>
   filter(survey_sep %in% c("dog", "dog comp", "dog-jhook"))
+# keep the comp sets
+# id_remove <- d |>
+#   filter(grepl("COMPARISON", activity_desc) & hooksize_desc == "12/0" & year %in% c(2023, 2024)) |>
+#   pull(fishing_event_id)
 
-# drop the 12/0 circle-hook comparison sets
+# remove the dogfish hooks fished during the HBLL comparison sets in 2023, these sets introduce survey timing issues
 id_remove <- d |>
-  filter(grepl("COMPARISON", activity_desc) & hooksize_desc == "12/0" & year %in% c(2023, 2024)) |>
+  filter(grepl("COMPARISON", activity_desc) & hooksize_desc == "14/0" & year %in% c(2023) &    time_deployed <= "2023-09-06 09:15:21") |> #difference in the dates between the HBLL survey and the Dogfish survey that ran in the same year
   pull(fishing_event_id)
 
 d <- d |>
@@ -115,18 +121,32 @@ meshsh <- make_survey_mesh(dsh, gridshallow)
 plot(meshsh)
 
 ms <- fit_bin(dsh, meshsh)
-ms |> strip_sdmTMB() |>
+ms |>
+  strip_sdmTMB() |>
   saveRDS("output/fit-depth-bins-dog-shallow.rds")
 ms <- readRDS("output/fit-depth-bins-dog-shallow.rds")
 
 # deep -------------------------------------------------------------------------
 ddp <- filter(d, depth_bin == 2)
+
+#years aren't the same between databases, no deep sites in 2024
+grid <- gfplot::dogfish_grid$grid |>
+  mutate(UTM.lon = X / 1e3, UTM.lat = Y / 1e3) |>
+  distinct()
+nn <- RANN::nn2(bathy_xy, grid[, c("UTM.lon", "UTM.lat")], k = 1)
+grid$depth_m <- -bathy$z[nn$nn.idx[, 1]]
+grid <- filter(grid, depth_m > 0) # cells landing on land in the raster
+grid <- mutate(grid, depth_bin = ifelse(depth_m <= depth_cut, 1, 2))
+years <- seq(min(ddp$year), max(ddp$year), 1)
+grid <- replicate_df(grid, "year", years)
 griddeep <- filter(grid, depth_bin == 2)
+griddeep$survey_lumped <- "dog" # predict for the circle-hook survey
 meshdp <- make_survey_mesh(ddp, griddeep)
 plot(meshdp)
 
 md <- fit_bin(ddp, meshdp)
-md |> strip_sdmTMB() |>
+md |>
+  strip_sdmTMB() |>
   saveRDS("output/fit-depth-bins-dog-deep.rds")
 md <- readRDS("output/fit-depth-bins-dog-deep.rds")
 
@@ -136,14 +156,18 @@ ms$sd_report
 md$sd_report
 
 # indices ----------------------------------------------------------------------
-index <- get_index(ms, newdata = gridshallow, offset = rep(0, nrow(gridshallow)),
-  derived_link = "log", bias_correct = TRUE)
+index <- get_index(ms,
+  newdata = gridshallow, offset = rep(0, nrow(gridshallow)),
+  derived_link = "log", bias_correct = TRUE
+)
 index$loc <- "shallow"
 index$surveyed <- index$year %in% dsh$year
 saveRDS(index, "output/ind-depth-bin-dog-shallow.rds")
 
-index_d <- get_index(md, newdata = griddeep, offset = rep(0, nrow(griddeep)),
-  derived_link = "log", bias_correct = TRUE)
+index_d <- get_index(md,
+  newdata = griddeep, offset = rep(0, nrow(griddeep)),
+  derived_link = "log", bias_correct = TRUE
+)
 index_d$loc <- "deep"
 index_d$surveyed <- index_d$year %in% ddp$year
 saveRDS(index_d, "output/ind-depth-bin-dog-deep.rds")
