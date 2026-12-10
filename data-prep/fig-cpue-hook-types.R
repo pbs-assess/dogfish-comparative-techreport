@@ -1,10 +1,9 @@
 library(tidyverse)
 
-
 final <- readRDS("data-raw/wrangled-hbll-dog-sets.rds") |>
   filter(year %in% c(2019, 2022, 2023)) |>
   filter(survey_abbrev == "OTHER")
-samps <- readRDS("output/samps_joined.rds")
+samps <- readRDS("data-generated/samps_joined.rds")
 
 # Remove sets that compared J hook vs circle hook
 id_remove <- final %>%
@@ -45,3 +44,4 @@ gg <-
 gg
 
 ggsave("figures/paired_sets_cpue_lengths.jpg", width = 4, height = 4)
+
