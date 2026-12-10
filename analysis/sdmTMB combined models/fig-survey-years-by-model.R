@@ -6,20 +6,21 @@ df <- readRDS("data-raw/wrangled-hbll-dog-sets.rds") |>
   drop_na(catch_count, offset, julian) |>
   filter(soak < 1000)
 
-# 12/0 hook comparison sets in 2023-2024 are dropped from the dogfish models
-id_remove <- df |>
-  filter(
-    grepl("COMPARISON", activity_desc) & hooksize_desc == "12/0" &
-      year %in% c(2023, 2024)
-  ) |>
-  pull(fishing_event_id)
+# # 12/0 hook comparison sets in 2023-2024 are dropped from the dogfish models
+# id_remove <- df |>
+#   filter(
+#     grepl("COMPARISON", activity_desc) & hooksize_desc == "12/0" &
+#       year %in% c(2023, 2024)
+#   ) |>
+#   pull(fishing_event_id)
 
-d_hblldog <- filter(df, !fishing_event_id %in% id_remove)
+#d_hblldog <- filter(df, !fishing_event_id %in% id_remove)
+d_hblldog <- df
 d_hbll <- filter(df, survey_abbrev %in% c("HBLL INS S", "HBLL INS N"))
 d_dog <- filter(
   df,
-  survey_sep %in% c("dog", "dog comp", "dog-jhook"),
-  !fishing_event_id %in% id_remove
+  survey_sep %in% c("dog", "dog comp", "dog-jhook")
+  #!fishing_event_id %in% id_remove
 )
 
 model_labels <- c(
