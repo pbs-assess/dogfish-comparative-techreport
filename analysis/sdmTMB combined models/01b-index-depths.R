@@ -17,8 +17,8 @@ depth <- df |>
 df <- df |>
   mutate(depth_bin = case_when(
     depth_m <= 70 ~ 1,
-    depth_m > 70 & depth_m <= 110 ~ 2,
-    depth_m > 110 & depth_m <= 165 ~ 3,
+    depth_m > 70 & depth_m <= 100 ~ 2,
+    depth_m > 100 & depth_m <= 165 ~ 3,
     depth_m > 165 & depth_m <= 220  ~ 4,
     depth_m > 220 ~ 5 ))
 
@@ -34,7 +34,7 @@ range(d$depth_m)
 d <- d |> #4 points are deeper than 110, instead of dropping ill change the categorizations
   mutate(depth_bin = case_when(
     depth_m <= 70 ~ 1,
-    depth_m > 70 & depth_m <= 150 ~ 2))
+    depth_m > 70 & depth_m <= 100 ~ 2))
 
 # Same model as 01-index-generation.R: beta-binomial with hooks as trials,
 # cloglog link, offset = log(soak); rw0 year intercept, IID spatiotemporal

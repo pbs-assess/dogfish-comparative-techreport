@@ -345,7 +345,7 @@ saveRDS(index, file = paste0("data-generated/ind-sog-intonly", model, ".rds"))
 aic_results <- rbind(
   aic_results,
   data.frame(
-    Survey = models,
+    Survey = model,
     Model = type,
     Formula = paste(deparse(formulabb), collapse = ""),
     AIC = AIC(fitbb)
@@ -369,7 +369,7 @@ saveRDS(indexd, file = paste0("data-generated/ind-sog-depth", model, ".rds"))
 aic_results <- rbind(
   aic_results,
   data.frame(
-    Survey = models,
+    Survey = model,
     Model = type,
     Formula = paste(deparse(formulabbd), collapse = ""),
     AIC = AIC(fitbbd)

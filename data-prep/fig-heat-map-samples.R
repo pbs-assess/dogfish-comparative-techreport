@@ -90,4 +90,4 @@ combined_plot <- cowplot::plot_grid(
 
 combined_plot
 
-ggsave("figures/biological_data_heatmap.png", width = 9, height = 4)
+ggsave("figures/biological_data_heatmap.png", width = 7, height = 4)
