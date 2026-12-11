@@ -1,5 +1,4 @@
-#(1) if catch composition are different between seasons (same hooks but different surveys)
-#(2) if catch composition is different between paired comp work (diff hooks same survey)
+#(1) catch counts for all species on HBLL and SoG dogfish survey
 
 library(ggplot2)
 library(tidyverse)
