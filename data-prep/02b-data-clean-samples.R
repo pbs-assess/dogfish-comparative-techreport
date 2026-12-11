@@ -14,68 +14,94 @@ sets <- readRDS("data-raw/dogfish_sets_getall.rds") |>
   distinct()
 samps <- left_join(samps, sets)
 
-samplesf <- samps |>
-  mutate(survey_sep = case_when(
-    survey_abbrev == "HBLL INS S" ~ "HBLL INS S",
-    survey_abbrev == "HBLL INS N" ~ "HBLL INS N",
-    year %in% c(1986, 1989) ~ "dog-jhook",
-    year == 2024 & hooksize_desc == "12/0" ~ "dog-jhook",
-    year == 2024 & hooksize_desc == "14/0" ~ "dog comp",
-    year %in% c(2005, 2008, 2011, 2014, 2019) & survey_abbrev == "DOG" ~ "dog",
-    year == 2019 & activity_desc == "DOGFISH GEAR/TIMING COMPARISON SURVEYS" &
-      hooksize_desc == "13/0" ~ "hbll comp",
-    year == 2019 & activity_desc == "DOGFISH GEAR/TIMING COMPARISON SURVEYS" &
-      hooksize_desc == "14/0" ~ "dog comp",
-    year == 2023 & activity_desc == "DOGFISH GEAR/TIMING COMPARISON SURVEYS" &
-      hooksize_desc == "12/0" ~ "dog-jhook",
-    year == 2023 & activity_desc == "DOGFISH GEAR/TIMING COMPARISON SURVEYS" &
-      hooksize_desc == "14/0" & month == 9 & day >= 27 ~ "dog comp",
-    year == 2023 & activity_desc == "DOGFISH GEAR/TIMING COMPARISON SURVEYS" &
-      hooksize_desc == "13/0" & month == 9 & day >= 27 ~ "hbll comp",
-    year == 2023 & activity_desc == "DOGFISH GEAR/TIMING COMPARISON SURVEYS" &
-      hooksize_desc == "13/0" & month == 9 & day < 27 ~ "hbll comp",
-    year == 2023 & activity_desc == "DOGFISH GEAR/TIMING COMPARISON SURVEYS" &
-      hooksize_desc == "14/0" & month == 9 & day < 27 ~ "dog comp",
-    year == 2023 & activity_desc == "DOGFISH GEAR/TIMING COMPARISON SURVEYS" &
-      hooksize_desc == "13/0" & month == 8 ~ "hbll comp",
-    year == 2023 & activity_desc == "DOGFISH GEAR/TIMING COMPARISON SURVEYS" &
-      hooksize_desc == "14/0" & month == 8 ~ "dog comp",
-    year == 2023 & activity_desc == "DOGFISH GEAR/TIMING COMPARISON SURVEYS" &
-      hooksize_desc == "13/0" & month == 10 ~ "hbll comp",
-    year == 2023 & activity_desc == "DOGFISH GEAR/TIMING COMPARISON SURVEYS" &
-      hooksize_desc == "14/0" & month == 10 ~ "dog comp",
-    year == 2022 & hooksize_desc == "13/0" & activity_desc == "DOGFISH GEAR/TIMING COMPARISON SURVEYS" ~ "hbll comp",
-    year == 2022 & hooksize_desc == "14/0" & activity_desc == "DOGFISH GEAR/TIMING COMPARISON SURVEYS" ~ "dog comp",
-    year == 2004 & hooksize_desc == "14/0" & survey_abbrev == "OTHER" ~ "dog comp",
-    year == 2004 & hooksize_desc == "12/0" & survey_abbrev == "OTHER" ~ "dog-jhook"
-  ))
+final <- sets |>
+  mutate(
+    survey_sep = case_when(
+      # HBLL surveys
+      survey_abbrev %in% c("HBLL INS S", "HBLL INS N") ~ survey_abbrev,
+
+      # Historical dogfish surveys
+      year %in% c(1986, 1989) ~ "dog-jhook",
+      year %in% c(2005, 2008, 2011, 2014, 2019) & # dog surveys
+        survey_abbrev == "DOG" ~ "dog",
+
+      # 2024 surveys
+      year == 2024 & hooksize_desc == "12/0" ~ "dog-jhook",
+      year == 2024 & hooksize_desc == "14/0" ~ "dog comp",
+
+      # HBLL comparative surveys (2019, 2022, 2023)
+      year %in% c(2019, 2022, 2023) &
+        activity_desc == "DOGFISH GEAR/TIMING COMPARISON SURVEYS" &
+        hooksize_desc == "13/0" ~ "hbll comp",
+      year %in% c(2019, 2022, 2023) &
+        activity_desc == "DOGFISH GEAR/TIMING COMPARISON SURVEYS" &
+        hooksize_desc == "14/0" ~ "dog comp",
+      year == 2023 &
+        activity_desc == "DOGFISH GEAR/TIMING COMPARISON SURVEYS" &
+        hooksize_desc == "12/0" ~ "dog-jhook",
+
+      # 2004 comparative survey
+      year == 2004 & survey_abbrev == "OTHER" &
+        hooksize_desc == "14/0" ~ "dog comp",
+      year == 2004 & survey_abbrev == "OTHER" &
+        hooksize_desc == "12/0" ~ "dog-jhook",
+      TRUE ~ NA_character_
+    )
+  )
+
 
 samplesf <- samplesf |>
-  mutate(survey_timing = case_when(
-    survey_abbrev == "HBLL INS S" ~ "HBLL INS S",
-    survey_abbrev == "HBLL INS N" ~ "HBLL INS N",
-    year %in% c(1986, 1989) ~ "dog-jhook",
-    year %in% c(2005, 2008, 2011, 2014, 2010) & survey_abbrev == "DOG" ~ "dog",
-    year == 2019 & activity_desc == "DOGFISH GEAR/TIMING COMPARISON SURVEYS" &
-      hooksize_desc %in% c("13/0", "14/0") ~ "hbll",
-    year == 2023 & activity_desc == "DOGFISH GEAR/TIMING COMPARISON SURVEYS" &
-      hooksize_desc == "12/0" ~ "dog-jhook",
-    year == 2023 & activity_desc == "DOGFISH GEAR/TIMING COMPARISON SURVEYS" &
-      hooksize_desc %in% c("14/0", "13/0") & month == 9 & day >= 27 ~ "dog",
-    year == 2023 & activity_desc == "DOGFISH GEAR/TIMING COMPARISON SURVEYS" &
-      hooksize_desc %in% c("14/0", "13/0") & month == 9 & day < 27 ~ "hbll",
-    year == 2023 & activity_desc == "DOGFISH GEAR/TIMING COMPARISON SURVEYS" &
-      hooksize_desc %in% c("13/0", "14/0") & month == 8 ~ "hbll",
-    year == 2023 & activity_desc == "DOGFISH GEAR/TIMING COMPARISON SURVEYS" &
-      month == 10 ~ "dog",
-    year == 2022 & hooksize_desc %in% c("13/0", "14/0") & activity_desc == "DOGFISH GEAR/TIMING COMPARISON SURVEYS" ~ "hbll",
-    year == 2004 & hooksize_desc == "14/0" & survey_abbrev == "OTHER" ~ "dog",
-    year == 2004 & hooksize_desc == "12/0" & survey_abbrev == "OTHER" ~ "dog-jhook",
-    year == 2024 & activity_desc == "DOGFISH GEAR/TIMING COMPARISON SURVEYS" &
-      hooksize_desc == "12/0" ~ "dog-jhook",
-    year == 2024 & activity_desc == "DOGFISH GEAR/TIMING COMPARISON SURVEYS" &
-      hooksize_desc == "14/0" ~ "dog",
-  ))
+  mutate(
+    is_comp = activity_desc == "DOGFISH GEAR/TIMING COMPARISON SURVEYS",
+
+    survey_timing = case_when(
+
+      # 2004 comparative survey
+      year == 2004 & survey_abbrev == "OTHER" &
+        hooksize_desc == "12/0" ~ "dog-jhook",
+
+      year == 2004 & survey_abbrev == "OTHER" &
+        hooksize_desc == "14/0" ~ "dog",
+
+      # 2019 and 2022 comparative surveys
+      year %in% c(2019, 2022) & is_comp &
+        hooksize_desc %in% c("13/0", "14/0") ~ "hbll",
+
+      # 2023 comparative survey: J-hooks
+      year == 2023 & is_comp &
+        hooksize_desc == "12/0" ~ "dog-jhook",
+
+      # 2023 comparative survey: HBLL timing
+      year == 2023 & is_comp &
+        hooksize_desc %in% c("13/0", "14/0") &
+        (month == 8 | (month == 9 & day < 27)) ~ "hbll",
+
+      # 2023 comparative survey: Dogfish timing
+      year == 2023 & is_comp &
+        (month == 10 |
+           (month == 9 & day >= 27 &
+              hooksize_desc %in% c("13/0", "14/0"))) ~ "dog",
+
+      # 2024 comparative survey
+      year == 2024 & is_comp &
+        hooksize_desc == "12/0" ~ "dog-jhook",
+
+      year == 2024 & is_comp &
+        hooksize_desc == "14/0" ~ "dog",
+
+      # Regular HBLL surveys
+      survey_abbrev %in% c("HBLL INS S", "HBLL INS N") ~ survey_abbrev,
+
+      # Historical dogfish surveys
+      year %in% c(1986, 1989) ~ "dog-jhook",
+
+      year %in% c(2005, 2008, 2010, 2011, 2014) &
+        survey_abbrev == "DOG" ~ "dog",
+
+      TRUE ~ NA_character_
+    )
+  ) |>
+  select(-is_comp)
 
 
 #add season based on week of survey and definitions above
