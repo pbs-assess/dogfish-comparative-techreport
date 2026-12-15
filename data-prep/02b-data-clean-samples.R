@@ -14,40 +14,47 @@ sets <- readRDS("data-raw/dogfish_sets_getall.rds") |>
   distinct()
 samps <- left_join(samps, sets)
 
-final <- sets |>
+samplesf <- samps |>
   mutate(
+    is_comp = activity_desc == "DOGFISH GEAR/TIMING COMPARISON SURVEYS",
+
     survey_sep = case_when(
-      # HBLL surveys
-      survey_abbrev %in% c("HBLL INS S", "HBLL INS N") ~ survey_abbrev,
 
-      # Historical dogfish surveys
-      year %in% c(1986, 1989) ~ "dog-jhook",
-      year %in% c(2005, 2008, 2011, 2014, 2019) & # dog surveys
-        survey_abbrev == "DOG" ~ "dog",
-
-      # 2024 surveys
-      year == 2024 & hooksize_desc == "12/0" ~ "dog-jhook",
-      year == 2024 & hooksize_desc == "14/0" ~ "dog comp",
-
-      # HBLL comparative surveys (2019, 2022, 2023)
-      year %in% c(2019, 2022, 2023) &
-        activity_desc == "DOGFISH GEAR/TIMING COMPARISON SURVEYS" &
+      # Comparative surveys (2019, 2022, 2023)
+      year %in% c(2019, 2022, 2023) & is_comp &
         hooksize_desc == "13/0" ~ "hbll comp",
-      year %in% c(2019, 2022, 2023) &
-        activity_desc == "DOGFISH GEAR/TIMING COMPARISON SURVEYS" &
+
+      year %in% c(2019, 2022, 2023) & is_comp &
         hooksize_desc == "14/0" ~ "dog comp",
-      year == 2023 &
-        activity_desc == "DOGFISH GEAR/TIMING COMPARISON SURVEYS" &
+
+      # Dogfish J-hooks (2023)
+      year == 2023 & is_comp &
         hooksize_desc == "12/0" ~ "dog-jhook",
 
       # 2004 comparative survey
       year == 2004 & survey_abbrev == "OTHER" &
         hooksize_desc == "14/0" ~ "dog comp",
+
       year == 2004 & survey_abbrev == "OTHER" &
         hooksize_desc == "12/0" ~ "dog-jhook",
+
+      # 2024 surveys
+      year == 2024 & hooksize_desc == "12/0" ~ "dog-jhook",
+      year == 2024 & hooksize_desc == "14/0" ~ "dog comp",
+
+      # Regular HBLL surveys
+      survey_abbrev %in% c("HBLL INS S", "HBLL INS N") ~ survey_abbrev,
+
+      # Historical dogfish surveys
+      year %in% c(1986, 1989) ~ "dog-jhook",
+
+      year %in% c(2005, 2008, 2011, 2014, 2019) &
+        survey_abbrev == "DOG" ~ "dog",
+
       TRUE ~ NA_character_
     )
-  )
+  ) |>
+  select(-is_comp)
 
 
 samplesf <- samplesf |>

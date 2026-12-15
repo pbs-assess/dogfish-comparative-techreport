@@ -1,5 +1,4 @@
 # Length and catch composition differences between the DOG and HBLL surveys
-# 2004 and some 2005 are missing deployment times
 
 bccrs <- 32609
 

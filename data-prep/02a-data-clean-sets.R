@@ -62,8 +62,8 @@ sets_nas <- sets |>
     depth_m <= 55 & survey_abbrev %in% c("DOG", "OTHER") ~ "SoG Dogfish 0 - 55 m",
     depth_m > 55 & depth_m <= 110 & survey_abbrev %in% c("DOG", "OTHER") ~ "SoG Dogfish 56 - 110 m",
     depth_m > 110 & depth_m <= 165 & survey_abbrev %in% c("DOG", "OTHER") ~ "SoG Dogfish 111 - 165 m",
-    depth_m > 166 & depth_m <= 220 & survey_abbrev %in% c("DOG", "OTHER") ~ "SoG Dogfish 166 - 220 m",
-    depth_m > 220 & survey_abbrev %in% c("DOG", "OTHER") ~ "SoG Dogfish > 200 m",
+    depth_m > 165 & depth_m <= 220 & survey_abbrev %in% c("DOG", "OTHER") ~ "SoG Dogfish 166 - 220 m",
+    depth_m > 220 & survey_abbrev %in% c("DOG", "OTHER") ~ "SoG Dogfish > 220 m",
     depth_m <= 70 & survey_abbrev == "HBLL INS N" ~ "HBLL IN North, 40 - 70 m",
     depth_m > 70 & survey_abbrev == "HBLL INS N" ~ "HBLL IN North, 71 - 100 m",
     depth_m <= 70 & survey_abbrev == "HBLL INS S" ~ "HBLL IN South, 40 - 70 m",
@@ -80,8 +80,7 @@ sets <- sets |>
     grouping_desc == "SoG Dogfish 56 - 110 m" ~ 2,
     grouping_desc == "SoG Dogfish 111 - 165 m" ~ 3,
     grouping_desc == "SoG Dogfish 166 - 220 m" ~ 4,
-    grouping_desc == "SoG Dogfish > 200 m" ~ 5,
-    grouping_desc == "SoG Dogfish > 220 m" ~ 6,
+    grouping_desc == "SoG Dogfish > 220 m" ~ 5,
     grouping_desc == "HBLL IN North, 40 - 70 m" ~ 1,
     grouping_desc == "HBLL IN South, 40 - 70 m" ~ 1,
     grouping_desc == "HBLL IN North, 71 - 100 m" ~ 2,
@@ -89,6 +88,10 @@ sets <- sets |>
   ))
 
 # check
+sets |>
+  filter(is.na(grouping_depth_id)) |>
+  count(survey_abbrev, grouping_desc, sort = TRUE)
+
 sets |>
   filter(grouping_desc == "SoG Dogfish Site") # none, fixed now
 unique(sets$grouping_depth_id) # good
@@ -99,16 +102,17 @@ unique(sets$grouping_depth_id) # good
 range(sets$duration_min, na.rm = TRUE)
 
 sets <- sets |>
-   mutate(
-     retrieve = as.Date(time_begin_retrieval, format = "%Y-%m-%d h:m:s"),
-     julian = lubridate::yday(retrieve),
-     week = lubridate::week(retrieve))
+  mutate(
+    retrieve = as.Date(time_begin_retrieval, format = "%Y-%m-%d h:m:s"),
+    julian = lubridate::yday(retrieve),
+    week = lubridate::week(retrieve)
+  )
 
 # some soaks are NA - fix this!
 sets |>
-  filter(is.na(duration_min) == TRUE) |>
+  filter(is.na(duration_min)) |>
   distinct(fishing_event_id, .keep_all = TRUE) |>
-  tally() # 44 fishing events are missing soak times as the deployment time wasnt recorded
+  count(year)
 
 sets |>
   filter(is.na(duration_min == TRUE)) |>
@@ -116,8 +120,16 @@ sets |>
   group_by(year) |>
   tally() # lots of 2005s missing too soak time should have been consistently 2 hours at this time, the time_end_deployment was not recorded in 2005
 
-# 2005 was two hour soak so I am going to add that in (120 min protocol)
-sets <- sets |> mutate(soak = ifelse(is.na(duration_min) == TRUE, 120, duration_min))
+# 2005 was two hour soak, adding that in (120 min protocol), however, maybe worth investigating
+sets <- sets |> #other years have missing soak times see above but not changing them incase that are NAs for a reason
+  mutate(
+    soak = case_when(
+      year == 2005 & is.na(duration_min) ~ 120,
+      TRUE ~ duration_min
+    )
+  )
+
+
 # 2004 Northumberland Channel set: depth is NA in the typed vector above, so it
 # misses the join; soak of 84 min from the 2005 tech report
 sets <- sets |> mutate(soak = ifelse(fishing_event_id == 5490376, 84, soak))
@@ -130,57 +142,66 @@ sets <- sets |> mutate(soak = ifelse(fishing_event_id == 5490376, 84, soak))
 
 # Add grouping code for survey ---------------------------------------------
 
-# this is so I can look at trends through time, designed based, that don't include the comp work
+# this is so I can look at trends through time, design based
 final <- sets |>
-  mutate(survey_sep = case_when(
-    survey_abbrev == "HBLL INS S" ~ "HBLL INS S",
-    survey_abbrev == "HBLL INS N" ~ "HBLL INS N",
-    year %in% c(1986, 1989) ~ "dog-jhook",
-    year == 2024 & hooksize_desc == "12/0" ~ "dog-jhook",
-    year == 2024 & hooksize_desc == "14/0" ~ "dog comp",
-    year %in% c(2005, 2008, 2011, 2014, 2019) & survey_abbrev == "DOG" ~ "dog",
-    year == 2019 & activity_desc == "DOGFISH GEAR/TIMING COMPARISON SURVEYS" &
-      hooksize_desc == "13/0" ~ "hbll comp",
-    year == 2019 & activity_desc == "DOGFISH GEAR/TIMING COMPARISON SURVEYS" &
-      hooksize_desc == "14/0" ~ "dog comp",
-    year == 2023 & activity_desc == "DOGFISH GEAR/TIMING COMPARISON SURVEYS" &
-      hooksize_desc == "12/0" ~ "dog-jhook",
-    year == 2023 & activity_desc == "DOGFISH GEAR/TIMING COMPARISON SURVEYS" &
-      hooksize_desc == "14/0" & month == 9 & day >= 27 ~ "dog comp",
-    year == 2023 & activity_desc == "DOGFISH GEAR/TIMING COMPARISON SURVEYS" &
-      hooksize_desc == "13/0" & month == 9 & day >= 27 ~ "hbll comp",
-    year == 2023 & activity_desc == "DOGFISH GEAR/TIMING COMPARISON SURVEYS" &
-      hooksize_desc == "13/0" & month == 9 & day < 27 ~ "hbll comp",
-    year == 2023 & activity_desc == "DOGFISH GEAR/TIMING COMPARISON SURVEYS" &
-      hooksize_desc == "14/0" & month == 9 & day < 27 ~ "dog comp",
-    year == 2023 & activity_desc == "DOGFISH GEAR/TIMING COMPARISON SURVEYS" &
-      hooksize_desc == "13/0" & month == 8 ~ "hbll comp",
-    year == 2023 & activity_desc == "DOGFISH GEAR/TIMING COMPARISON SURVEYS" &
-      hooksize_desc == "14/0" & month == 8 ~ "dog comp",
-    year == 2023 & activity_desc == "DOGFISH GEAR/TIMING COMPARISON SURVEYS" &
-      hooksize_desc == "13/0" & month == 10 ~ "hbll comp",
-    year == 2023 & activity_desc == "DOGFISH GEAR/TIMING COMPARISON SURVEYS" &
-      hooksize_desc == "14/0" & month == 10 ~ "dog comp",
-    year == 2022 & hooksize_desc == "13/0" & activity_desc == "DOGFISH GEAR/TIMING COMPARISON SURVEYS" ~ "hbll comp",
-    year == 2022 & hooksize_desc == "14/0" & activity_desc == "DOGFISH GEAR/TIMING COMPARISON SURVEYS" ~ "dog comp",
-    year == 2004 & hooksize_desc == "14/0" & survey_abbrev == "OTHER" ~ "dog comp",
-    year == 2004 & hooksize_desc == "12/0" & survey_abbrev == "OTHER" ~ "dog-jhook"
-  ))
+  mutate(
+    survey_sep = case_when(
+      # HBLL surveys
+      survey_abbrev %in% c("HBLL INS S", "HBLL INS N") ~ survey_abbrev,
+
+      # Historical dogfish surveys
+      year %in% c(1986, 1989) ~ "dog-jhook",
+      year %in% c(2005, 2008, 2011, 2014, 2019) & # dog surveys
+        survey_abbrev == "DOG" ~ "dog",
+
+      # 2024 surveys
+      year == 2024 & hooksize_desc == "12/0" ~ "dog-jhook",
+      year == 2024 & hooksize_desc == "14/0" ~ "dog comp",
+
+      # HBLL comparative surveys (2019, 2022, 2023)
+      year %in% c(2019, 2022, 2023) &
+        activity_desc == "DOGFISH GEAR/TIMING COMPARISON SURVEYS" &
+        hooksize_desc == "13/0" ~ "hbll comp",
+      year %in% c(2019, 2022, 2023) &
+        activity_desc == "DOGFISH GEAR/TIMING COMPARISON SURVEYS" &
+        hooksize_desc == "14/0" ~ "dog comp",
+      year == 2023 &
+        activity_desc == "DOGFISH GEAR/TIMING COMPARISON SURVEYS" &
+        hooksize_desc == "12/0" ~ "dog-jhook",
+
+      # 2004 comparative survey
+      year == 2004 & survey_abbrev == "OTHER" &
+        hooksize_desc == "14/0" ~ "dog comp",
+      year == 2004 & survey_abbrev == "OTHER" &
+        hooksize_desc == "12/0" ~ "dog-jhook",
+      TRUE ~ NA_character_
+    )
+  )
+
 
 final <- final |>
   mutate(survey_lumped = case_when(
     hooksize_desc == "13/0" ~ "hbll",
     hooksize_desc == "14/0" ~ "dog",
-    hooksize_desc == "12/0" ~ "dog-jhook"))
+    hooksize_desc == "12/0" ~ "dog-jhook"
+  ))
 
 # add season based on week of survey and definitions above
 final <- final |>
-  mutate(season = ifelse(week %in% spring, "2", ifelse(week %in% summer, "3", ifelse(week %in% fall, "4", "1"))))
+  mutate(
+    season = case_when(
+      is.na(week) ~ NA_character_,
+      week %in% spring ~ "2",
+      week %in% summer ~ "3",
+      week %in% fall ~ "4",
+      TRUE ~ "1"
+    )
+  )
+
 
 range(final$soak)
 filter(final, is.na(soak) == TRUE) |> tally()
 
-#final <- final |> mutate(cpue = catch_count / (lglsp_hook_count * soak))
 # keep usable sets (1, 17) and the comparison sets (0); drops FAIL (5),
 # closed-area (28) and test (23) sets, including both overnight soaks
 final <- filter(final, usability_code %in% c(0, 1, 17))
@@ -190,4 +211,3 @@ final$offset_hksoak <- log(final$lglsp_hook_count * final$soak) # nas created, t
 final$offset <- log(final$lglsp_hook_count)
 final$log_botdepth <- log(final$depth_m)
 saveRDS(final, "data-generated/dogfish_sets_cleaned_getall.rds")
-

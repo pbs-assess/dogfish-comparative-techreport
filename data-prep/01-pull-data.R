@@ -26,6 +26,9 @@ dim(filter(d, fishing_event_id == 5883186)) #duplicate?? should be 2 not 4
 d <- get_all_survey_samples("north pacific spiny dogfish", ssid = c(76, 48, 39, 40), include_event_info = TRUE)
 saveRDS(d, "data-raw/dogfish_samples_getall.rds")
 
+d <- get_survey_samples("north pacific spiny dogfish", ssid = c(76, 48, 39, 40))
+saveRDS(d, "data-raw/dogfish_samples_gfdata.rds")
+
 # d <- get_all_survey_sets(ssid = c(48))
 # saveRDS(d, "data-raw/comp_sets_allspecies.rds")
 # unique(d$species_common_name)

@@ -7,40 +7,42 @@ library(gfdata)
 library(dplyr)
 
 samps <- readRDS("data-raw/dogfish_samples_getall.rds")
-samps$ageing_method_code <-  NA #NOTE <- change the pull code for this, this column and age is needed for the gfplot code to work
-samps$age <-  NA
-sampsa  <- samps |> dplyr::select(year, fishing_event_id, survey_abbrev, specimen_id, ageing_method_code, age_specimen_collected, species_common_name, age, length, weight, maturity_code, hooksize_desc)
+samps$ageing_method_code <- NA # NOTE <- change the pull code for this, this column and age is needed for the gfplot code to work
+samps$age <- NA
+sampsa <- samps |> dplyr::select(year, fishing_event_id, survey_abbrev, specimen_id, ageing_method_code, age_specimen_collected, species_common_name, age, length, weight, maturity_code, hooksize_desc)
 
 sets <- readRDS("data-raw/dogfish_sets_getall.rds") |>
   dplyr::select(year, fishing_event_id, activity_desc, hooksize_desc, time_deployed, survey_abbrev, month, day, time_deployed)
 
-sampsj <- left_join(sampsa, sets) #need hook info and time deployed to parse out surveys
+sampsj <- left_join(sampsa, sets) # need hook info and time deployed to parse out surveys
 
 sampsj <- filter(sampsj, survey_abbrev %in% c("HBLL INS N", "HBLL INS S", "OTHER", "DOG"))
 
 # clean up survey abbrev names, move 2004 to dog and the 2023 survey to dog (half of it, the hbll circle hooks remain in the OTHER)
 sampsj2 <- sampsj |>
-  mutate(survey_lumped = ifelse(survey_abbrev %in% c("HBLL INS S", "HBLL INS N"), "HBLL INS",
+  mutate(survey_lumped = ifelse(survey_abbrev %in% c("HBLL INS S", "HBLL INS N"), "HBLL inside north and south",
     ifelse(survey_abbrev == "DOG", "SoG dogfish circle and J-hook",
       ifelse(survey_abbrev == "OTHER" & year == 2004, "SoG dogfish circle and J-hook",
-        ifelse(survey_abbrev == "OTHER" & year == 2023 & hooksize_desc == "14/0", "SoG dogfish circle and J-hook", survey_abbrev)
+        ifelse(survey_abbrev == "OTHER" & year == 2023 & hooksize_desc == "14/0", "SoG dogfish circle and J-hook", "Comparative work")
       )
     )
   ))
 
-#move j hook comp sets to the sog dogfish circle and jhook
+# move j hook comp sets to the sog dogfish circle and jhook
 jhookid <- sets |>
-   filter(grepl("COMPARISON", activity_desc) & hooksize_desc == "12/0" & year %in% c(2023, 2024)) |>
-   pull(fishing_event_id)
+  filter(grepl("COMPARISON", activity_desc) & hooksize_desc == "12/0" & year %in% c(2023, 2024)) |>
+  pull(fishing_event_id)
 
 sampsj2 <- sampsj2 |> mutate(survey_lumped = ifelse(fishing_event_id %in% c(jhookid),
-                                             "SoG dogfish circle and J-hook",
-                                             survey_lumped))
+  "SoG dogfish circle and J-hook",
+  survey_lumped
+))
+
 # Four survey names
 surveys <- c(
-"HBLL INS",
+  "HBLL inside north and south",
   "SoG dogfish circle and J-hook",
-  "OTHER"
+  "Comparative work"
 )
 
 
